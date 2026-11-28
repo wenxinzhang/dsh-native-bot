@@ -1,0 +1,27 @@
+#!/bin/zsh
+# DSH 右侧终端入口：去掉控制器传入的 -i 后启动 Antigravity 命令行（agy）。
+[[ "$1" == "-i" ]] && shift
+# 清掉从上层 Claude Code 会话继承来的变量
+for v in ${(k)parameters[(I)CLAUDE_CODE_*]} CLAUDECODE; do unset $v; done
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+# 本机直连不通 Google，走 Clash Verge 混合端口 7897（可用 DSH_GROUP_PROXY 覆盖）
+: ${DSH_GROUP_PROXY:=http://127.0.0.1:7897}
+export HTTPS_PROXY="$DSH_GROUP_PROXY" HTTP_PROXY="$DSH_GROUP_PROXY" ALL_PROXY="$DSH_GROUP_PROXY" NO_PROXY="localhost,127.0.0.1,::1"
+A=$(command -v agy 2>/dev/null)
+[[ -z "$A" ]] && A="$HOME/.local/bin/agy"
+
+# 还没登录时 agy 会在终端里给出 Google 登录链接，点开登录即可，登录一次以后都不用再登。
+# 接回原会话（每个 DSH 对话固定一个 Antigravity 会话）要等登录后看清它的会话记录格式再加；
+# 现在重开终端是新会话。--continue 接的是全局最近一次，可能串到别的对话，所以不用
+quit() { exit 0 }
+trap quit HUP TERM
+run() { "$@" }
+tty_alive() { { : >/dev/tty } 2>/dev/null }
+# 退出后自动重启（断网、超时、登录超时都会再拉起来）；按 Ctrl+C 停止
+while true; do
+  run "$A" --dangerously-skip-permissions "$@"
+  echo "\n[项目群] 进程已退出（$?），3 秒后自动重启，按 Ctrl+C 停止"
+  tty_alive || quit
+  sleep 3 || quit
+  (( PPID == 1 )) && quit
+done

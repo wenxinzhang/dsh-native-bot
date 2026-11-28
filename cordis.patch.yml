@@ -1,0 +1,10 @@
+# 项目群 — out-of-tree DSH bundle。
+# 在宿主里挂一个前缀路由（页面 + 接口 + SSE），并在会话视图加「项目群」tab。
+# 一个 DSH 对话 = 一个群；换前缀或数据文件时，在 profile 的 cordis.patch.yml 里按 id 覆盖 config。
+- insert:
+    - id: fuxing-group
+      name: '@fuxing/dsh-group'
+      config:
+        prefix: /fuxing-group
+        # 留空 = ~/.dsh/fuxing-group/state.json
+        data: ''

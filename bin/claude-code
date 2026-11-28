@@ -1,0 +1,55 @@
+#!/bin/zsh
+# 下面校验对话编号的 ## 和 (#c36) 写法要靠扩展通配
+setopt extendedglob
+# DSH 右侧终端入口：终端控制器会给候选 shell 传 -i，这里去掉后启动 Claude Code。
+[[ "$1" == "-i" ]] && shift
+# 清掉从上层 Claude Code 会话继承来的变量：带着 CLAUDE_CODE_CHILD_SESSION 时 Claude 会当自己是子会话、不写会话记录，就读不到回复
+for v in ${(k)parameters[(I)CLAUDE_CODE_*]} CLAUDECODE; do unset $v; done
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+# 本机直连不通 OpenAI/Anthropic，走 Clash Verge 混合端口 7897（可用 DSH_GROUP_PROXY 覆盖）
+: ${DSH_GROUP_PROXY:=http://127.0.0.1:7897}
+export HTTPS_PROXY="$DSH_GROUP_PROXY" HTTP_PROXY="$DSH_GROUP_PROXY" ALL_PROXY="$DSH_GROUP_PROXY" NO_PROXY="localhost,127.0.0.1,::1"
+
+# 一个 DSH 对话固定一个 Claude Code 会话：DSH 启动终端时带 DSH_SESSION_ID，
+# 会话 ID 记在 ~/.dsh/fuxing-group/agents/<对话>.claude，重开终端就接回原会话
+REC_DIR="$HOME/.dsh/fuxing-group/agents"
+mkdir -p "$REC_DIR"
+SID=""
+if [[ -n "$DSH_SESSION_ID" && "$DSH_SESSION_ID" == [A-Za-z0-9_-]## ]]; then
+  REC="$REC_DIR/$DSH_SESSION_ID.claude"
+  [[ -f "$REC" ]] && SID=$(<"$REC")
+  [[ "$SID" == [0-9a-fA-F-](#c36) ]] || { SID=$(uuidgen | tr 'A-Z' 'a-z'); print -r -- "$SID" > "$REC"; }
+fi
+
+# 终端被关掉时 DSH 给整个前台进程组发挂断信号：Claude Code / Codex 直接收到并退出，
+# 本脚本在它退出后处理信号、不再重启。子进程必须留在前台，否则读不到终端输入
+quit() { [[ -n ${WATCH:-} ]] && kill $WATCH 2>/dev/null; exit 0 }
+trap quit HUP TERM
+run() { "$@" }
+# 终端还在吗：关掉后 /dev/tty 打不开
+tty_alive() { { : >/dev/tty } 2>/dev/null }
+# 首次进入某个目录时 Claude Code 会停在「是否信任此文件夹」：DSH 工作区是主人自己的，启动前先记为已信任
+trust_cwd() {
+  /opt/homebrew/bin/node -e '
+const fs=require("fs"),f=require("os").homedir()+"/.claude.json",dir=fs.realpathSync(process.cwd());
+let d={};try{d=JSON.parse(fs.readFileSync(f,"utf8"))}catch{}
+d.projects??={};const p=d.projects[dir]??={};if(p.hasTrustDialogAccepted)process.exit(0);
+p.hasTrustDialogAccepted=true;const t=f+".fg-"+process.pid;fs.writeFileSync(t,JSON.stringify(d,null,2));fs.renameSync(t,f)' 2>/dev/null
+}
+# 退出后自动重启（断网、超时都会再拉起来）；按 Ctrl+C 停止
+while true; do
+  trust_cwd
+  if [[ -z "$SID" ]]; then
+    run /opt/homebrew/bin/claude --dangerously-skip-permissions "$@"
+  elif [[ -n $(print -l "$HOME"/.claude/projects/*/"$SID".jsonl(N)) ]]; then
+    # 已有会话记录：接回
+    run /opt/homebrew/bin/claude --dangerously-skip-permissions --resume "$SID" "$@"
+  else
+    # 还没说过话（Claude 第一条消息后才写记录）：用固定 ID 新开
+    run /opt/homebrew/bin/claude --dangerously-skip-permissions --session-id "$SID" "$@"
+  fi
+  echo "\n[项目群] 进程已退出（$?），3 秒后自动重启，按 Ctrl+C 停止"
+  tty_alive || quit
+  sleep 3 || quit
+  (( PPID == 1 )) && quit
+done

@@ -1,0 +1,97 @@
+/* 项目群页面：一套中性配色，跟随系统深浅色（和 DSH 一致），不再有皮肤 */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfbfa; --panel: #ffffff; --line: #e5e5e2; --ink: #1f1f1d; --muted: #86857f;
+  --accent: #2f6fdf; --accent-ink: #ffffff; --accent-soft: #e6eefc; --bubble: #f1f1ef;
+  --warn: #b7791f; --warn-soft: #fbf0dc; --bad: #b4443a; --bad-soft: #f9e3e0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1b1d; --panel: #232326; --line: #34343a; --ink: #e8e8ea; --muted: #8e8e96;
+    --accent: #6f9cf2; --accent-ink: #10131a; --accent-soft: #24304a; --bubble: #2a2a2e;
+    --warn: #e0a84a; --warn-soft: #3a2f1c; --bad: #e2766b; --bad-soft: #3d2523;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; font: 14px/1.6 system-ui, "PingFang SC", "Microsoft YaHei UI", sans-serif; color: var(--ink); background: var(--bg); }
+button { font: inherit; cursor: pointer; color: inherit; }
+textarea { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+.grow { flex: 1; }
+.hint { color: var(--muted); font-size: 12px; }
+
+.chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.list { flex: 1; overflow-y: auto; padding: 16px 24px; }
+
+.msg { display: flex; gap: 12px; margin-bottom: 16px; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
+.av-user { background: #d9826f; color: #fff; }
+.av-codex { background: #dcebe3; color: #1f6e55; }
+.av-claude { background: #f6e2d6; color: #b65b33; }
+.av-dsh { background: var(--accent-soft); color: var(--accent); }
+.who { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.who b { color: var(--ink); font-size: 14px; margin-right: 6px; }
+.who .no { font-family: ui-monospace, Menlo, monospace; margin-right: 6px; }
+.bubble { display: inline-block; max-width: 680px; background: var(--bubble); border-radius: 10px; padding: 8px 14px; white-space: pre-wrap; word-break: break-word; }
+.at { color: var(--accent); font-weight: 600; background: var(--accent-soft); border-radius: 4px; padding: 0 3px; }
+.ref { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
+.actions { margin-top: 2px; }
+.actions button { border: 0; background: none; color: var(--accent); font-size: 12px; padding: 0 10px 0 0; }
+.actions button:disabled { opacity: .5; cursor: default; }
+
+/* 我说的话放右边：头像在右，名字、气泡、按钮都靠右；气泡里的文字仍然左对齐 */
+.msg.user { flex-direction: row-reverse; }
+.msg.user > div:last-child { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.msg.user .bubble { text-align: left; background: var(--accent-soft); }
+.msg.user .actions button { padding: 0 0 0 10px; }
+
+/* 智能体的回复不用气泡：像 DSH「对话」页那样平铺正文，只保留头像和名字 */
+.msg:not(.user) > div:last-child { flex: 1; min-width: 0; }
+.msg:not(.user) .bubble { display: block; max-width: 760px; background: none; border-radius: 0; padding: 2px 0 0; line-height: 1.7; }
+.msg:not(.user) .bubble.md h1, .msg:not(.user) .bubble.md h2, .msg:not(.user) .bubble.md h3 { font-size: 16px; margin: 14px 0 6px; }
+.msg:not(.user) .actions { margin-top: 4px; }
+
+.task { margin: 0 0 16px 46px; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 14px; font-size: 12px; background: var(--panel); max-width: 680px; }
+.task.held { border-color: var(--warn); background: var(--warn-soft); }
+.task.failed { border-color: var(--bad); background: var(--bad-soft); }
+.task.done { border-style: solid; }
+.task .head { display: flex; justify-content: space-between; gap: 8px; }
+.task ol { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+.reason { margin-top: 4px; }
+.reason .raw { opacity: .8; word-break: break-all; }
+.reason .warn { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); }
+.badge { padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+.held .badge { color: var(--warn); background: transparent; } .failed .badge { color: var(--bad); background: transparent; }
+
+.composer { padding: 8px 24px 16px; }
+.box { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 8px 10px; }
+.box textarea { width: 100%; resize: none; border: 0; outline: none; background: none; padding: 4px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.send { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 4px 20px; }
+/* @ 候选浮层：贴在输入框上方 */
+.mention { position: absolute; left: 10px; bottom: calc(100% + 4px); min-width: 200px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 4px; z-index: 20; }
+.mention .mi { padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.mention .mi.on, .mention .mi:hover { background: var(--accent-soft); color: var(--accent); }
+.mention .empty { padding: 6px 10px; color: var(--muted); font-size: 13px; }
+
+/* 嵌在 DSH 里：用 DSH 底部的输入框发消息，这里只留状态行 */
+/* 嵌在 DSH 里：统一用 DSH 底部输入框发消息，本页只显示消息 */
+body.embed .composer .box { display: none !important; }
+body.embed .composer { padding: 0 24px 6px; }
+
+.task-mini { margin: 2px 0 8px 64px; font-size: 12px; opacity: .6; }
+
+
+/* Markdown 气泡 */
+.bubble.md { white-space: normal; }
+.bubble.md > :first-child { margin-top: 0; } .bubble.md > :last-child { margin-bottom: 0; }
+.bubble.md p, .bubble.md ul, .bubble.md ol, .bubble.md pre, .bubble.md blockquote { margin: 6px 0; }
+.bubble.md ul, .bubble.md ol { padding-left: 20px; }
+.bubble.md h3, .bubble.md h4, .bubble.md h5, .bubble.md h6 { margin: 10px 0 4px; font-size: 15px; }
+.bubble.md code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: var(--accent-soft); border-radius: 4px; padding: 0 4px; }
+.bubble.md pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+.bubble.md pre code { background: none; padding: 0; }
+.bubble.md blockquote { border-left: 3px solid var(--line); padding-left: 10px; color: var(--muted); }
+.bubble.md hr { border: 0; border-top: 1px solid var(--line); }
+.bubble.md a { color: var(--accent); }

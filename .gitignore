@@ -1,0 +1,25 @@
+# 运行数据：项目、会话绑定、群消息、日志，均为个人数据，不入库
+data/
+*.log
+
+# 临时探针与测试产物
+tmp/
+demo-multi-a/
+demo-multi-b/
+demo-repo/
+
+# 状态文件备份
+*.bak
+*.bak-v1
+*.tmp
+
+# 依赖与系统文件
+node_modules/
+.DS_Store
+Thumbs.db
+
+# 本地密钥（以防万一）
+.env
+.env.*
+# 验收脚本只留本机，不入库
+test/

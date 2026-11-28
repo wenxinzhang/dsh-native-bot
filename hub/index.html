@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>项目群</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main class="chat">
+    <section id="list" class="list"></section>
+    <footer class="composer">
+      <div id="quote" class="quote hidden"></div>
+      <div class="box">
+        <!-- 输入 @ 时弹出可 @ 的对象，像微信群那样选 -->
+        <div id="mention" class="mention hidden" role="listbox"></div>
+        <textarea id="input" rows="2" placeholder="不写 @ 发给 DSH；@cc（Claude Code）/ @cx（Codex）点名。Enter 发送，Shift+Enter 换行"></textarea>
+        <div class="row">
+          <span id="status" class="hint"></span>
+          <span class="grow"></span>
+          <button id="send" class="send" title="发送">➤</button>
+        </div>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

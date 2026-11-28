@@ -1,0 +1,67 @@
+{
+  "name": "@fuxing/dsh-group",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH 项目群插件：一个 DSH 对话 = 一个群（DSH + Claude Code + Codex），右侧终端常驻，@ 点名投递、#编号引用、自动补上下文",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "hub/*.mjs",
+    "hub/index.html",
+    "hub/app.js",
+    "hub/app.css",
+    "bin/claude-code",
+    "bin/codex-cli",
+    "bin/antigravity",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/schemastery": "*"
+  },
+  "scripts": {
+    "check": "for f in lib/index.js lib/client.js hub/*.mjs hub/app.js; do node --check \"$f\" || exit 1; done"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "codex",
+    "claude-code",
+    "multi-agent"
+  ],
+  "dependencies": {
+    "@duckdb/node-api": "^2.0.1-r.1",
+    "dmdb": "^1.0.52452",
+    "hive-driver": "^1.0.1",
+    "ioredis": "^6.1.0",
+    "mongodb": "^7.9.1",
+    "mssql": "^12.8.1",
+    "mysql2": "^3.24.6",
+    "oracledb": "^26.0.0",
+    "pg": "^8.23.1"
+  }
+}

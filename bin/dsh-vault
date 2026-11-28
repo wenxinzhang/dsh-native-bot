@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+// dsh-vault：给大模型用的凭据命令行。密码只从钥匙串取出、以环境变量交给子进程，自己从不打印密码。
+//   dsh-vault list                         列出条目（变量名、类型、地址，不含密码）
+//   dsh-vault show <变量名>                 看某条有哪些环境变量可用
+//   dsh-vault run <变量名>[,<变量名>…] -- <命令> [参数…]
+//       子进程里能用 $<变量名>_HOST / _PORT / _USER / _PASSWORD / _DATABASE / _KIND
+//       子进程的输出里如果出现密码原文，会替换成 ******（加 --tty 则直连终端，不做替换，用于交互式客户端）
+// 例：dsh-vault run XINGZHOU_MYSQL -- sh -c 'MYSQL_PWD="$XINGZHOU_MYSQL_PASSWORD" mysql -h "$XINGZHOU_MYSQL_HOST" -P "$XINGZHOU_MYSQL_PORT" -u "$XINGZHOU_MYSQL_USER" -e "select 1"'
+import { spawn } from 'node:child_process'
+import { join, dirname } from 'node:path'
+import { homedir, constants as osConstants } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { realpathSync } from 'node:fs'
+
+const here = dirname(realpathSync(fileURLToPath(import.meta.url)))
+const { Vault, getSecret, envFor } = await import(join(here, '..', 'hub', 'vault.mjs'))
+const FILE = process.env.DSH_VAULT_FILE || join(homedir(), '.dsh', 'fuxing-group', 'vault.json')
+const vault = new Vault(FILE)
+
+const die = (msg, code = 2) => { process.stderr.write(`dsh-vault: ${msg}\n`); process.exit(code) }
+const usage = () => die('用法：dsh-vault list | show <变量名> | run [--tty] <变量名>[,<变量名>…] -- <命令> [参数…]')
+const find = (env) => vault.byEnv(env) ?? die(`没有变量名为 ${String(env).toUpperCase()} 的条目，先用 dsh-vault list 看看`)
+const addr = (c) => [c.user, c.host && c.host + (c.port ? ':' + c.port : '')].filter(Boolean).join('@') || '-'
+
+const [cmd, ...rest] = process.argv.slice(2)
+if (cmd === 'list') {
+  const all = vault.all()
+  if (!all.length) { console.log('（还没有条目，在网页左侧「环境变量」里新建）'); process.exit(0) }
+  for (const c of all) console.log(`${c.env.padEnd(24)} ${c.kind.padEnd(13)} ${addr(c).padEnd(36)} ${c.hasSecret ? '有密码' : '无密码'}  ${c.name}`)
+} else if (cmd === 'show') {
+  if (!rest[0]) usage()
+  const c = find(rest[0])
+  const pwd = getSecret(c.id)
+  const e = envFor(c, pwd == null ? null : '******')
+  console.log(`# ${c.name}（${c.kind}）`)
+  for (const [k, v] of Object.entries(e)) console.log(`$${k}=${k.endsWith('_PASSWORD') ? '（已存，运行时注入）' : v}`)
+  if (c.note) console.log(`# 备注：${c.note}`)
+} else if (cmd === 'run') {
+  let tty = false
+  if (rest[0] === '--tty') { tty = true; rest.shift() }
+  const sep = rest.indexOf('--')
+  if (sep < 1 || sep === rest.length - 1) usage()
+  const env = { ...process.env }
+  const secrets = []
+  for (const name of rest[0].split(',').filter(Boolean)) {
+    const c = find(name)
+    const pwd = getSecret(c.id)
+    if (pwd) secrets.push(pwd)
+    Object.assign(env, envFor(c, pwd))
+  }
+  const [prog, ...args] = rest.slice(sep + 1)
+  const child = spawn(prog, args, { env, stdio: tty ? 'inherit' : ['inherit', 'pipe', 'pipe'] })
+  if (!tty) {
+    // 按长度从长到短替换，避免一个密码是另一个的前缀时漏替换
+    const list = [...new Set(secrets)].filter((x) => x.length >= 3).sort((a, b) => b.length - a.length)
+    const mask = (buf) => { let t = buf.toString('utf8'); for (const p of list) t = t.split(p).join('******'); return t }
+    child.stdout.on('data', (d) => process.stdout.write(mask(d)))
+    child.stderr.on('data', (d) => process.stderr.write(mask(d)))
+  }
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig))
+  child.on('error', (e) => die(`启动 ${prog} 失败：${e.message}`, 127))
+  child.on('close', (code, sig) => process.exit(sig ? 128 + (osConstants.signals[sig] ?? 1) : code ?? 1))
+} else usage()
